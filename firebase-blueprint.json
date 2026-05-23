@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Ficha y perfil de seguridad médica del beneficiario mayor de Senda",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "ID único de Firebase Auth del usuario" },
+        "name": { "type": "string", "description": "Nombre completo del mayor" },
+        "email": { "type": "string", "description": "E-mail de Google del familiar" },
+        "photoURL": { "type": "string", "description": "Dirección de avatar de usuario" },
+        "isRegistered": { "type": "boolean", "description": "Indica si completó el registro de 2 pasos" },
+        "idNumber": { "type": "string", "description": "Cédula de ciudadanía o identidad" },
+        "address": { "type": "string", "description": "Dirección residencial de visitas" },
+        "phone": { "type": "string", "description": "Teléfono de contacto de emergencia" },
+        "beneficiaryName": { "type": "string", "description": "Nombre de referencia familiar" },
+        "relationship": { "type": "string", "description": "Parentezco" },
+        "birthDate": { "type": "string", "format": "date", "description": "Fecha de nacimiento" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "SendaAppointment": {
+      "title": "SendaAppointment",
+      "description": "Acompañamiento, visita u horas de cuidado especializado agendado en Senda",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "ID de la cita" },
+        "userId": { "type": "string", "description": "ID del usuario solicitante" },
+        "serviceId": { "type": "string", "description": "Categoría de servicio de Senda" },
+        "serviceTitle": { "type": "string", "description": "Título descriptivo del servicio" },
+        "date": { "type": "string", "format": "date", "description": "Fecha seleccionada YYYY-MM-DD" },
+        "durationHours": { "type": "number", "description": "Duración de la visita en horas" },
+        "price": { "type": "number", "description": "Costo total estimado en pesos" },
+        "professionalId": { "type": "string", "description": "ID del cuidador asignado" },
+        "professionalName": { "type": "string", "description": "Nombre del cuidador asignado" },
+        "professionalPhoto": { "type": "string", "description": "Foto de perfil del cuidador" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed"], "description": "Estado del servicio" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Registro temporal de creación" }
+      },
+      "required": ["id", "userId", "serviceId", "date", "durationHours", "price", "professionalId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Documentos individuales de perfiles clínicos de clientes Senda"
+    },
+    "/users/{userId}/appointments/{appointmentId}": {
+      "schema": "SendaAppointment",
+      "description": "Subcolección que resguarda el itinerario de visitas de cada titular"
+    }
+  }
+}

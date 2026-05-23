@@ -1,0 +1,6 @@
+{
+  "name": "Senda",
+  "description": "Compañía con propósito y de alta accesibilidad para el bienestar y cuidado inteligente del adulto mayor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
