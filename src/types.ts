@@ -15,6 +15,7 @@ export interface UserProfile {
   beneficiaryName?: string;
   relationship?: string;
   birthDate?: string;
+  role?: 'client' | 'admin';
 }
 
 export type ServiceType = 

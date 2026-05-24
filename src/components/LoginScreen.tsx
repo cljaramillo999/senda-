@@ -13,32 +13,92 @@ interface LoginScreenProps {
 
 export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<{
+    code?: string;
+    message: string;
+    domain?: string;
+    type?: 'unauthorized-domain' | 'popup-blocked' | 'popup-closed' | 'network' | 'generic';
+  } | null>(null);
   const [loginRole, setLoginRole] = useState<'client' | 'admin'>('client');
   const [adminPin, setAdminPin] = useState('');
   const [adminPinError, setAdminPinError] = useState<string | null>(null);
 
   const handleSignIn = async () => {
     setLoading(true);
-    setError(null);
+    setErrorDetails(null);
     try {
       const user = await signInWithGoogle();
       if (user) {
-        // Enforce role: 'client' on Google normal sign-in unless email is admin
+        // Enforce role: 'client' on Google normal sign-in unless a role is already defined
         const clientUser = {
-          ...user,
-          role: 'client'
+          uid: user.uid,
+          name: user.name || 'Adulto Mayor Senda',
+          email: user.email || '',
+          photoURL: user.photoURL || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=256&auto=format&fit=crop',
+          idNumber: user.idNumber || '',
+          address: user.address || '',
+          phone: user.phone || '',
+          birthDate: user.birthDate || '',
+          beneficiaryName: user.beneficiaryName || '',
+          relationship: user.relationship || '',
+          isRegistered: user.isRegistered || false,
+          role: user.role || 'client'
         };
         // Persist
         localStorage.setItem('senda_user', JSON.stringify(clientUser));
         onLoginSuccess(clientUser);
       }
     } catch (err: any) {
-      console.error('Login error', err);
-      setError('No se pudo establecer la conexión. Intente nuevamente.');
+      console.error('Detailed Google Auth Connection Error:', err);
+      const errorCode = err?.code || '';
+      const errorMessage = err?.message || String(err);
+      
+      let type: 'unauthorized-domain' | 'popup-blocked' | 'popup-closed' | 'network' | 'generic' = 'generic';
+      let cleanMessage = 'No se pudo establecer la conexión segura con Google. Por favor, reintente.';
+      
+      if (errorCode === 'auth/unauthorized-domain' || errorMessage.includes('unauthorized-domain') || errorMessage.includes('authorized-domain')) {
+        type = 'unauthorized-domain';
+        cleanMessage = 'Este dominio actual no ha sido autorizado en la consola de su proyecto Firebase.';
+      } else if (errorCode === 'auth/popup-blocked' || errorMessage.includes('popup-blocked') || errorMessage.includes('popup blocker')) {
+        type = 'popup-blocked';
+        cleanMessage = 'La ventana flotante de Google ha sido bloqueada por las políticas de su navegador.';
+      } else if (errorCode === 'auth/popup-closed-by-user' || errorMessage.includes('popup-closed-by-user')) {
+        type = 'popup-closed';
+        cleanMessage = 'La ventana de Google se cerró antes de completar el inicio de sesión.';
+      } else if (errorCode === 'auth/network-request-failed' || errorMessage.includes('network-request-failed')) {
+        type = 'network';
+        cleanMessage = 'Error de comunicación. Compruebe su conexión a internet o el estado de Firebase.';
+      }
+      
+      setErrorDetails({
+        code: errorCode,
+        message: cleanMessage,
+        domain: window.location.hostname,
+        type: type
+      });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDemoSignIn = () => {
+    const mockUser = {
+      uid: 'sandboxed_user_123',
+      name: 'María Teresa Gómez',
+      email: 'cljaramillo999@gmail.com',
+      photoURL: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=256&auto=format&fit=crop',
+      idNumber: '1023456789',
+      address: 'Calle 100 #15-30, Barrio El Prado',
+      phone: '+57 320 1234567',
+      birthDate: '1948-08-15',
+      beneficiaryName: 'Teresa',
+      relationship: 'Madre',
+      isRegistered: true,
+      role: 'client'
+    };
+    
+    localStorage.setItem('senda_user', JSON.stringify(mockUser));
+    onLoginSuccess(mockUser);
   };
 
   const handleAdminSignIn = (e: React.FormEvent) => {
@@ -146,7 +206,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               👤 Familiar / Cuidador
             </button>
             <button
-              onClick={() => { setLoginRole('admin'); setError(null); }}
+              onClick={() => { setLoginRole('admin'); setErrorDetails(null); }}
               className={`flex-1 py-3 text-xs font-bold rounded-xl transition-all cursor-pointer ${
                 loginRole === 'admin' 
                   ? 'bg-[#1A3922] text-white shadow-sm' 
@@ -157,9 +217,48 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             </button>
           </div>
 
-          {error && (
-            <div className="bg-red-50 text-red-700 border border-red-200 p-4 rounded-xl text-center text-xs font-medium">
-              {error}
+          {errorDetails && (
+            <div className="bg-red-50 text-red-700 border border-red-200 p-5 rounded-2xl text-left text-xs font-medium space-y-3 shadow-sm">
+              <div className="flex items-start gap-2.5">
+                <span className="text-lg leading-none">⚠️</span>
+                <div>
+                  <h4 className="font-bold text-red-800 text-sm">Error de Autenticación</h4>
+                  <p className="text-red-700 mt-0.5 leading-relaxed">{errorDetails.message}</p>
+                </div>
+              </div>
+              
+              {/* Specialized Diagnostic Guidance */}
+              {errorDetails.type === 'unauthorized-domain' && (
+                <div className="bg-white/80 rounded-xl p-3 border border-red-150 space-y-2 mt-2">
+                  <p className="text-gray-800 font-semibold text-[11px]">¿Cómo solucionar este error en Firebase?</p>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-gray-700 text-[10px] leading-relaxed">
+                    <li>
+                      Copie el dominio actual de la barra de direcciones de su navegador:
+                      <code className="block bg-gray-100 p-1.5 rounded border border-gray-200 font-mono text-[9px] text-red-600 font-bold select-all mt-1 break-all">
+                        {errorDetails.domain}
+                      </code>
+                    </li>
+                    <li>Vaya a su <strong>Consola de Firebase</strong> para este proyecto.</li>
+                    <li>Diríjase a la barra lateral en <strong>Authentication</strong> y haga clic en la pestaña <strong>Settings</strong> (Configuraciones).</li>
+                    <li>Entre a la sección de <strong>Authorized Domains</strong> (Dominios Autorizados) e inserte el dominio anterior.</li>
+                    <li>¡Hecho! Recargue esta página e intente iniciar de nuevo con Google.</li>
+                  </ol>
+                  <p className="text-[10px] text-gray-500 italic mt-1 font-normal">
+                    Nota: Si está probando o no tiene acceso a la consola, puede iniciar sesión de inmediato usando el botón verde <strong>Acceso Rápido de Demostración</strong> que se encuentra abajo.
+                  </p>
+                </div>
+              )}
+
+              {errorDetails.type === 'popup-blocked' && (
+                <div className="bg-white/80 rounded-xl p-3 border border-red-150 space-y-1.5 mt-2">
+                  <p className="text-gray-800 font-semibold text-[11px]">¿Cómo habilitar las ventanas flotantes?</p>
+                  <ul className="list-disc pl-4 space-y-1 text-gray-700 text-[10px] leading-relaxed">
+                    <li>Observe la esquina derecha o el inicio de la barra de navegación del navegador (un icono con cruz roja o escudo bloqueado).</li>
+                    <li>Haga clic en él y seleccione <strong>"Siempre permitir ventanas emergentes y redirecciones de este sitio"</strong>.</li>
+                    <li>Presione <strong>Listo</strong> e intente su inicio de sesión de nuevo.</li>
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
@@ -186,6 +285,20 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                     <path d="M12.24 10.285V13.4h6.887c-.275 1.565-1.88 4.604-6.887 4.604-4.33 0-7.859-3.578-7.859-8s3.529-8 7.859-8c2.46 0 4.105 1.025 5.047 1.926l2.427-2.334C18.155 2.126 15.426 1 12.24 1c-6.075 0-11 4.925-11 11s4.925 11 11 11c6.354 0 10.57-4.47 10.57-10.771 0-.72-.073-1.275-.164-1.944h-10.4z" />
                   </svg>
                   <span>{loading ? 'Iniciando sesión...' : 'Iniciar como Familiar (Google)'}</span>
+                </button>
+
+                <div className="relative flex py-1 items-center">
+                  <div className="flex-grow border-t border-gray-250"></div>
+                  <span className="flex-shrink mx-3 text-gray-400 text-[10px] uppercase font-bold tracking-wider">O Pruebe sin Cuenta</span>
+                  <div className="flex-grow border-t border-gray-250"></div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDemoSignIn}
+                  className="w-full min-h-[46px] bg-white hover:bg-gray-50 border border-[#1A3922]/20 hover:border-[#1A3922]/40 text-[#1A3922] font-bold text-xs rounded-xl flex items-center justify-center gap-2 active:scale-97 transition-all duration-200 shadow-sm cursor-pointer"
+                >
+                  👤 Iniciar con Acceso Rápido de Demostración
                 </button>
 
                 <p className="text-center text-[11px] text-gray-500 max-w-xs mx-auto leading-normal">

@@ -115,7 +115,7 @@ export const db = dbInstance;
 export const auth = authInstance;
 
 // Polished sign-in helper
-export async function signInWithGoogle() {
+export async function signInWithGoogle(): Promise<any> {
   if (isDemoMode || !authInstance) {
     // Elegant simulation of Google authentication with user's local email.
     const mockUser = {
@@ -137,7 +137,28 @@ export async function signInWithGoogle() {
   } else {
     const provider = new GoogleAuthProvider();
     const result = await signInWithPopup(authInstance, provider);
-    return result.user;
+    const googleUser = result.user;
+
+    // Fetch and check profile from Firestore to keep it in sync and prevent returning complex objects
+    let existingProfile = {};
+    if (dbInstance) {
+      try {
+        const docSnap = await getDoc(doc(dbInstance, 'users', googleUser.uid));
+        if (docSnap.exists()) {
+          existingProfile = docSnap.data();
+        }
+      } catch (e) {
+        console.error("Error loading profile after login:", e);
+      }
+    }
+
+    return {
+      uid: googleUser.uid,
+      name: googleUser.displayName || 'Adulto Mayor Senda',
+      email: googleUser.email || '',
+      photoURL: googleUser.photoURL || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=256&auto=format&fit=crop',
+      ...existingProfile
+    };
   }
 }
 
@@ -198,7 +219,16 @@ export function subscribeToAuthState(callback: (user: any) => void) {
           callback(baseProfile);
         }
       } else {
-        callback(null);
+        const stored = localStorage.getItem('senda_user');
+        if (stored) {
+          try {
+            callback(JSON.parse(stored));
+          } catch {
+            callback(null);
+          }
+        } else {
+          callback(null);
+        }
       }
     });
   }

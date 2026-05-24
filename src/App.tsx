@@ -471,7 +471,7 @@ export default function App() {
           <div className="text-left">
             <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Plan de Compañía Inteligente</span>
             <h2 className="font-serif text-2xl font-bold text-primary leading-tight mt-0.5">
-              ¡Hola, {user.name.split(' ')[0]}! Qué alegría tenerle aquí.
+              ¡Hola, {user.name ? user.name.split(' ')[0] : 'Usuario'}! Qué alegría tenerle aquí.
             </h2>
           </div>
 
