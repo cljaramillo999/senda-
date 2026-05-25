@@ -24,7 +24,8 @@ import {
   ChevronRight,
   ExternalLink,
   MessageSquare,
-  SlidersHorizontal
+  SlidersHorizontal,
+  ClipboardCheck
 } from 'lucide-react';
 
 // Static assets & utils
@@ -47,6 +48,7 @@ import AgendaTab from './components/AgendaTab';
 import ProfileTab from './components/ProfileTab';
 import AsistenteTab from './components/AsistenteTab';
 import AdminTab from './components/AdminTab';
+import DiagnosticTab from './components/DiagnosticTab';
 
 export default function App() {
   // 1. Authentication State
@@ -54,7 +56,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
 
   // 2. Active View State
-  const [activeTab, setActiveTab] = useState<'inicio' | 'servicios' | 'agenda' | 'perfil' | 'asistente' | 'admin_central'>('inicio');
+  const [activeTab, setActiveTab] = useState<'inicio' | 'servicios' | 'agenda' | 'perfil' | 'asistente' | 'admin_central' | 'diagnostico' | 'login'>('inicio');
   const [preSelectedServiceId, setPreSelectedServiceId] = useState<ServiceType | null>(null);
 
   // Auto-redirect administrative profile to control center
@@ -250,13 +252,19 @@ export default function App() {
 
   // Book service handler coming from Catalogue click redirection
   const handleSelectServiceAndBook = (serviceId: ServiceType) => {
+    if (!user) {
+      setPreSelectedServiceId(serviceId);
+      setActiveTab('login');
+      setIsMobileMenuOpen(false);
+      return;
+    }
     setPreSelectedServiceId(serviceId);
     setActiveTab('agenda');
     setIsMobileMenuOpen(false);
   };
 
   // Custom navigation wrapper that purges mobile drawers
-  const navigateToTab = (tabName: 'inicio' | 'servicios' | 'agenda' | 'perfil' | 'asistente' | 'admin_central') => {
+  const navigateToTab = (tabName: 'inicio' | 'servicios' | 'agenda' | 'perfil' | 'asistente' | 'admin_central' | 'diagnostico' | 'login') => {
     setActiveTab(tabName);
     setIsMobileMenuOpen(false);
   };
@@ -270,11 +278,6 @@ export default function App() {
         <p className="text-gray-500 text-sm mt-1">Conectando con su plan de bienestar con propósito.</p>
       </div>
     );
-  }
-
-  // Auth Guard: If not signed-in, enforce modern LoginScreen
-  if (!user) {
-    return <LoginScreen onLoginSuccess={(u) => setUser(u)} />;
   }
 
   return (
@@ -300,14 +303,22 @@ export default function App() {
 
           {/* Navigation Links (Accessible sized targets: at least 48px heights) */}
           <nav className="flex flex-col gap-2">
-            {(user.role === 'admin'
+            {(!user
+              ? [
+                  { id: 'inicio', label: 'Inicio (Misión)', icon: <Home className="w-5 h-5 shrink-0" /> },
+                  { id: 'servicios', label: 'Ver Portafolio', icon: <BookOpen className="w-5 h-5 shrink-0" /> },
+                  { id: 'login', label: 'Acceso Familiar', icon: <UserRound className="w-5 h-5 shrink-0" /> }
+                ]
+              : user.role === 'admin'
               ? [
                   { id: 'admin_central', label: 'Centro de Control', icon: <SlidersHorizontal className="w-5 h-5 shrink-0" /> },
+                  { id: 'diagnostico', label: 'Valoración MMSE', icon: <ClipboardCheck className="w-5 h-5 shrink-0" /> },
                   { id: 'asistente', label: 'Asistente Senda', icon: <MessageSquare className="w-5 h-5 shrink-0" /> },
                   { id: 'perfil', label: 'Ficha Directiva', icon: <UserRound className="w-5 h-5 shrink-0" /> }
                 ]
               : [
                   { id: 'inicio', label: 'Inicio (Misión)', icon: <Home className="w-5 h-5 shrink-0" /> },
+                  { id: 'diagnostico', label: 'Deterioro / MMSE', icon: <ClipboardCheck className="w-5 h-5 shrink-0" /> },
                   { id: 'servicios', label: 'Servicios', icon: <BookOpen className="w-5 h-5 shrink-0" /> },
                   { id: 'agenda', label: 'Mi Agenda', icon: <CalendarDays className="w-5 h-5 shrink-0" /> },
                   { id: 'asistente', label: 'Asistente Senda', icon: <MessageSquare className="w-5 h-5 shrink-0" /> },
@@ -335,7 +346,14 @@ export default function App() {
 
         {/* Dynamic Shortcut Trigger button inside column */}
         <div className="space-y-4 pt-4 border-t border-white/10">
-          {user.role === 'admin' ? (
+          {!user ? (
+            <button
+              onClick={() => navigateToTab('login')}
+              className="w-full min-h-[48px] bg-secondary hover:bg-tertiary text-white font-bold rounded-full py-3.5 px-4 shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all text-sm cursor-pointer"
+            >
+              <span>🔑 Iniciar Sesión Familiar</span>
+            </button>
+          ) : user.role === 'admin' ? (
             <div className="bg-[#1A3120] text-[#86ce96] text-[10px] font-mono border border-emerald-950 p-3.5 rounded-2xl text-center font-bold tracking-wider select-none leading-relaxed">
               🛠️ SESIÓN DE CONTROL SENDA COLOMBIA
             </div>
@@ -350,27 +368,33 @@ export default function App() {
           )}
 
           {/* Senda User profile HUD (Sidebar bottom) */}
-          <div className="bg-[#234d31] p-4 rounded-3xl border border-white/10 flex items-center justify-between shadow-sm">
-            <div className="flex items-center gap-3 overflow-hidden">
-              <img 
-                src={user.photoURL} 
-                alt={user.name} 
-                className="w-11 h-11 rounded-full object-cover shrink-0 border-2 border-secondary shadow-sm" 
-              />
-              <div className="text-left overflow-hidden min-w-0">
-                <h4 className="font-bold text-white text-sm truncate leading-tight">{user.name}</h4>
-                <p className="text-white/60 text-xs truncate leading-normal">{user.email}</p>
+          {user ? (
+            <div className="bg-[#234d31] p-4 rounded-3xl border border-white/10 flex items-center justify-between shadow-sm">
+              <div className="flex items-center gap-3 overflow-hidden">
+                <img 
+                  src={user.photoURL} 
+                  alt={user.name} 
+                  className="w-11 h-11 rounded-full object-cover shrink-0 border-2 border-secondary shadow-sm" 
+                />
+                <div className="text-left overflow-hidden min-w-0">
+                  <h4 className="font-bold text-white text-sm truncate leading-tight">{user.name}</h4>
+                  <p className="text-white/60 text-xs truncate leading-normal">{user.email}</p>
+                </div>
               </div>
+              
+              <button 
+                onClick={handleLogOut}
+                className="text-white/70 hover:text-secondary p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+                title="Cerrar sesión segura"
+              >
+                <LogOut className="w-5 h-5" />
+              </button>
             </div>
-            
-            <button 
-              onClick={handleLogOut}
-              className="text-white/70 hover:text-secondary p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-              title="Cerrar sesión segura"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
-          </div>
+          ) : (
+            <div className="bg-[#234d31]/50 p-4 rounded-3xl border border-dashed border-white/15 text-center text-white/50 text-xs py-4">
+              <span>Invitado Senda Colombia</span>
+            </div>
+          )}
         </div>
 
       </aside>
@@ -384,31 +408,42 @@ export default function App() {
 
         <div className="flex items-center gap-3">
           {/* Email button count */}
-          <button
-            onClick={() => {
-              setIsMailboxOpen(true);
-              if (emails.length > 0 && !selectedEmail) {
-                setSelectedEmail(emails[0]);
-              }
-            }}
-            className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white relative cursor-pointer"
-            title="Senda Mailbox"
-          >
-            <Mail className="w-4 h-4" />
-            {emails.length > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-secondary rounded-full text-[8px] text-white font-extrabold flex items-center justify-center border border-primary">
-                {emails.length}
-              </span>
-            )}
-          </button>
+          {user && (
+            <button
+              onClick={() => {
+                setIsMailboxOpen(true);
+                if (emails.length > 0 && !selectedEmail) {
+                  setSelectedEmail(emails[0]);
+                }
+              }}
+              className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white relative cursor-pointer"
+              title="Senda Mailbox"
+            >
+              <Mail className="w-4 h-4" />
+              {emails.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-secondary rounded-full text-[8px] text-white font-extrabold flex items-center justify-center border border-primary">
+                  {emails.length}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* User tiny frame */}
-          <img 
-            src={user.photoURL} 
-            alt="" 
-            onClick={() => navigateToTab('perfil')}
-            className="w-9 h-9 rounded-full object-cover border-2 border-secondary" 
-          />
+          {user ? (
+            <img 
+              src={user.photoURL} 
+              alt="" 
+              onClick={() => navigateToTab('perfil')}
+              className="w-9 h-9 rounded-full object-cover border-2 border-secondary cursor-pointer" 
+            />
+          ) : (
+            <button
+              onClick={() => navigateToTab('login')}
+              className="bg-secondary text-white font-bold text-xs py-1.5 px-3 rounded-full hover:bg-tertiary transition-all cursor-pointer"
+            >
+              Accesar
+            </button>
+          )}
           {/* Mobile hamburger menu */}
           <button 
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -422,14 +457,22 @@ export default function App() {
       {/* Mobile expandable drawer links */}
       {isMobileMenuOpen && (
         <div className="md:hidden id-mobile-dropdown fixed top-18 inset-x-0 bg-[#F5F2ED] border-b border-[#1A3922]/10 shadow-xl z-40 p-5 flex flex-col gap-3 animate-fade-in text-left">
-          {(user.role === 'admin'
+          {(!user
+            ? [
+                { id: 'inicio', label: 'Inicio (Misión)', icon: <Home className="w-5 h-5" /> },
+                { id: 'servicios', label: 'Ver Portafolio', icon: <BookOpen className="w-5 h-5" /> },
+                { id: 'login', label: 'Acceso Familiar', icon: <UserRound className="w-5 h-5" /> }
+              ]
+            : user.role === 'admin'
             ? [
                 { id: 'admin_central', label: 'Centro de Control', icon: <SlidersHorizontal className="w-5 h-5" /> },
+                { id: 'diagnostico', label: 'Valoración MMSE', icon: <ClipboardCheck className="w-5 h-5" /> },
                 { id: 'asistente', label: 'Asistente Senda', icon: <MessageSquare className="w-5 h-5" /> },
                 { id: 'perfil', label: 'Ficha Directiva', icon: <UserRound className="w-5 h-5" /> }
               ]
             : [
                 { id: 'inicio', label: 'Inicio (Misión & Bento)', icon: <Home className="w-5 h-5" /> },
+                { id: 'diagnostico', label: 'Deterioro / MMSE', icon: <ClipboardCheck className="w-5 h-5" /> },
                 { id: 'servicios', label: 'Catálogo de Servicios', icon: <BookOpen className="w-5 h-5" /> },
                 { id: 'agenda', label: 'Agendar Visita', icon: <CalendarDays className="w-5 h-5" /> },
                 { id: 'asistente', label: 'Asistente Senda', icon: <MessageSquare className="w-5 h-5" /> },
@@ -452,13 +495,15 @@ export default function App() {
           })}
           
           <div className="pt-3 border-t border-[#1A3922]/10 flex items-center justify-between text-xs text-[#1A3922]/70">
-            <span>Usuario: {user.name}</span>
-            <button 
-              onClick={handleLogOut} 
-              className="text-secondary hover:underline flex items-center gap-1 font-bold"
-            >
-              <LogOut className="w-4 h-4" /> Cerrar sesión
-            </button>
+            <span>Usuario: {user ? user.name : 'Invitado Senda'}</span>
+            {user && (
+              <button 
+                onClick={handleLogOut} 
+                className="text-secondary hover:underline flex items-center gap-1 font-bold"
+              >
+                <LogOut className="w-4 h-4" /> Cerrar sesión
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -471,7 +516,10 @@ export default function App() {
           <div className="text-left">
             <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Plan de Compañía Inteligente</span>
             <h2 className="font-serif text-2xl font-bold text-primary leading-tight mt-0.5">
-              ¡Hola, {user.name ? user.name.split(' ')[0] : 'Usuario'}! Qué alegría tenerle aquí.
+              {user 
+                ? `¡Hola, ${user.name ? user.name.split(' ')[0] : 'Usuario'}! Qué alegría tenerle aquí.`
+                : '¡Le damos la bienvenida a Senda!'
+              }
             </h2>
           </div>
 
@@ -483,28 +531,32 @@ export default function App() {
             </div>
             
             {/* INBOX SIMULATOR BUTTON */}
-            <button 
-              onClick={() => {
-                setIsMailboxOpen(true);
-                if (emails.length > 0 && !selectedEmail) {
-                  setSelectedEmail(emails[0]);
-                }
-              }}
-              className="w-12 h-12 rounded-full bg-white hover:bg-gray-50 border border-gray-200 flex items-center justify-center text-primary hover:text-secondary shadow-sm transition-all relative cursor-pointer"
-              title="Bandeja de Entrada (Correos)"
-            >
-              <Mail className="w-5 h-5" />
-              {emails.length > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 bg-secondary rounded-full text-[10px] text-white font-bold flex items-center justify-center border-2 border-white animate-pulse">
-                  {emails.length}
-                </span>
-              )}
-            </button>
+            {user && (
+              <button 
+                onClick={() => {
+                  setIsMailboxOpen(true);
+                  if (emails.length > 0 && !selectedEmail) {
+                    setSelectedEmail(emails[0]);
+                  }
+                }}
+                className="w-12 h-12 rounded-full bg-white hover:bg-gray-50 border border-gray-200 flex items-center justify-center text-primary hover:text-secondary shadow-sm transition-all relative cursor-pointer"
+                title="Bandeja de Entrada (Correos)"
+              >
+                <Mail className="w-5 h-5" />
+                {emails.length > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-secondary rounded-full text-[10px] text-white font-bold flex items-center justify-center border-2 border-white animate-pulse">
+                    {emails.length}
+                  </span>
+                )}
+              </button>
+            )}
 
-            <button className="w-12 h-12 rounded-full bg-white hover:bg-gray-50 border border-gray-200 flex items-center justify-center text-primary hover:text-secondary shadow-sm transition-all relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-secondary rounded-full" />
-            </button>
+            {user && (
+              <button className="w-12 h-12 rounded-full bg-white hover:bg-gray-50 border border-gray-200 flex items-center justify-center text-primary hover:text-secondary shadow-sm transition-all relative">
+                <Bell className="w-5 h-5" />
+                <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-secondary rounded-full" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -519,6 +571,8 @@ export default function App() {
               careCircle={careCircle}
               onAddContact={handleAddCareCircleContact}
               onNavigateToTab={navigateToTab}
+              isGuest={!user}
+              onOpenLogin={() => navigateToTab('login')}
             />
           )}
 
@@ -528,7 +582,20 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'agenda' && (
+          {activeTab === 'login' && (
+            <div className="max-w-xl mx-auto bg-white rounded-3xl overflow-hidden border border-gray-150 shadow-lg p-1">
+              <LoginScreen onLoginSuccess={(u) => {
+                setUser(u);
+                if (preSelectedServiceId) {
+                  setActiveTab('agenda');
+                } else {
+                  setActiveTab('inicio');
+                }
+              }} />
+            </div>
+          )}
+
+          {activeTab === 'agenda' && user && (
             <AgendaTab 
               userId={user.uid}
               user={user}
@@ -539,14 +606,14 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'perfil' && (
+          {activeTab === 'perfil' && user && (
             <ProfileTab 
               user={user}
               onUpdateProfile={handleUpdateProfile}
             />
           )}
 
-          {activeTab === 'asistente' && (
+          {activeTab === 'asistente' && user && (
             <AsistenteTab 
               userId={user.uid}
               user={user}
@@ -556,13 +623,19 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'admin_central' && (
+          {activeTab === 'admin_central' && user && (
             <AdminTab 
               user={user}
               appointments={appointments}
               onAddAppointment={handleAddAppointment}
               onUpdateAppointmentsList={(updatedList) => setAppointments(updatedList)}
               onOpenMailbox={() => setIsMailboxOpen(true)}
+            />
+          )}
+
+          {activeTab === 'diagnostico' && user && (
+            <DiagnosticTab 
+              user={user}
             />
           )}
         </div>

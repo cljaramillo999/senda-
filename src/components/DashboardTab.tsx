@@ -24,13 +24,15 @@ import {
 import { UserProfile, HealthRecord, SendaAppointment } from '../types';
 
 interface DashboardTabProps {
-  user: UserProfile;
+  user: UserProfile | null;
   appointments: SendaAppointment[];
   healthRecord: HealthRecord;
   setHealthRecord: React.Dispatch<React.SetStateAction<HealthRecord>>;
   careCircle: Array<{ id: string; name: string; role: string; photoURL: string }>;
   onAddContact: (contact: { name: string; role: string; photoURL: string }) => void;
   onNavigateToTab: (tabName: 'inicio' | 'servicios' | 'agenda' | 'perfil') => void;
+  isGuest?: boolean;
+  onOpenLogin?: () => void;
 }
 
 export default function DashboardTab({
@@ -40,15 +42,44 @@ export default function DashboardTab({
   setHealthRecord,
   careCircle,
   onAddContact,
-  onNavigateToTab
+  onNavigateToTab,
+  isGuest = false,
+  onOpenLogin
 }: DashboardTabProps) {
-  // Checkbox states for daily activity
-  const [activities, setActivities] = useState([
+  // Date of registration for habits (defaults to today's local date representation "2026-05-25")
+  const [habitsDate, setHabitsDate] = useState<string>('2026-05-25');
+
+  // Dictionary of habits by registration date to keep them fully interactive per date
+  const defaultActivities = [
     { id: 1, text: 'Caminata matutina por el parque', completed: true, icon: 'directions_walk' },
     { id: 2, text: 'Tomar suplementos e hidratarse', completed: true, icon: 'medication' },
     { id: 3, text: 'Lectura o juego de cartas cognitivo', completed: false, icon: 'brain' },
     { id: 4, text: 'Ejercicios de respiración profunda', completed: false, icon: 'wind' }
-  ]);
+  ];
+
+  const [habitsByDate, setHabitsByDate] = useState<Record<string, Array<{ id: number; text: string; completed: boolean; icon: string }>>>({
+    '2026-05-25': [
+      { id: 1, text: 'Caminata matutina por el parque', completed: true, icon: 'directions_walk' },
+      { id: 2, text: 'Tomar suplementos e hidratarse', completed: true, icon: 'medication' },
+      { id: 3, text: 'Lectura o juego de cartas cognitivo', completed: false, icon: 'brain' },
+      { id: 4, text: 'Ejercicios de respiración profunda', completed: false, icon: 'wind' }
+    ],
+    '2026-05-24': [
+      { id: 1, text: 'Caminata matutina por el parque', completed: true, icon: 'directions_walk' },
+      { id: 2, text: 'Tomar suplementos e hidratarse', completed: true, icon: 'medication' },
+      { id: 3, text: 'Lectura o juego de cartas cognitivo', completed: true, icon: 'brain' },
+      { id: 4, text: 'Ejercicios de respiración profunda', completed: true, icon: 'wind' }
+    ],
+    '2026-05-23': [
+      { id: 1, text: 'Caminata matutina por el parque', completed: false, icon: 'directions_walk' },
+      { id: 2, text: 'Tomar suplementos e hidratarse', completed: true, icon: 'medication' },
+      { id: 3, text: 'Lectura o juego de cartas cognitivo', completed: false, icon: 'brain' },
+      { id: 4, text: 'Ejercicios de respiración profunda', completed: true, icon: 'wind' }
+    ]
+  });
+
+  // Current active activities list mapped to selected habitsDate
+  const currentActivities = habitsByDate[habitsDate] || defaultActivities.map(a => ({ ...a, completed: false }));
 
   // Modal control states
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
@@ -61,18 +92,57 @@ export default function DashboardTab({
   const [newBp, setNewBp] = useState('120/80');
   const [newGlucose, setNewGlucose] = useState(95);
   const [newHr, setNewHr] = useState(72);
+  const [newMeasurementDate, setNewMeasurementDate] = useState<string>('2026-05-25T10:00');
   const [chatMessage, setChatMessage] = useState('');
   const [chatSubmited, setChatSubmitted] = useState(false);
   const [chatStatusSuccess, setChatStatusSuccess] = useState(false);
 
-  // Toggle activity checkbox
+  // Health records registration log history
+  const [healthHistory, setHealthHistory] = useState<Array<HealthRecord & { id: string }>>([
+    {
+      id: 'h_1',
+      bloodPressure: '120/80',
+      glucose: 95,
+      heartRate: 72,
+      statusBloodPressure: 'Normal',
+      statusGlucose: 'Estable',
+      lastUpdated: '2026-05-25 10:00'
+    },
+    {
+      id: 'h_2',
+      bloodPressure: '135/85',
+      glucose: 110,
+      heartRate: 78,
+      statusBloodPressure: 'Elevada',
+      statusGlucose: 'Estable',
+      lastUpdated: '2026-05-24 16:30'
+    },
+    {
+      id: 'h_3',
+      bloodPressure: '142/90',
+      glucose: 130,
+      heartRate: 85,
+      statusBloodPressure: 'Alerta',
+      statusGlucose: 'Alta',
+      lastUpdated: '2026-05-23 09:15'
+    }
+  ]);
+
+  // Toggle activity checkbox dynamically mapped to date
   const toggleActivity = (id: number) => {
-    setActivities(prev => prev.map(act => act.id === id ? { ...act, completed: !act.completed } : act));
+    setHabitsByDate(prev => {
+      const dayActivities = prev[habitsDate] || defaultActivities.map(a => ({ ...a, completed: false }));
+      const updated = dayActivities.map(act => act.id === id ? { ...act, completed: !act.completed } : act);
+      return {
+        ...prev,
+        [habitsDate]: updated
+      };
+    });
   };
 
   // Calculate completed percent
-  const completedCount = activities.filter(a => a.completed).length;
-  const progressPercent = Math.round((completedCount / activities.length) * 100);
+  const completedCount = currentActivities.filter(a => a.completed).length;
+  const progressPercent = Math.round((completedCount / currentActivities.length) * 100);
 
   // Submit contact
   const handleContactSubmit = (e: React.FormEvent) => {
@@ -87,7 +157,7 @@ export default function DashboardTab({
     setIsContactModalOpen(false);
   };
 
-  // Submit health credentials
+  // Submit health credentials with registration date
   const handleHealthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -96,14 +166,22 @@ export default function DashboardTab({
     const bpStatus = bpSystolic > 140 ? 'Alerta' : bpSystolic > 130 ? 'Elevada' : 'Normal';
     const glStatus = newGlucose > 120 ? 'Alta' : newGlucose < 70 ? 'Baja' : 'Estable';
 
-    setHealthRecord({
+    const cleanedDate = newMeasurementDate.replace('T', ' ');
+
+    const newRecord: HealthRecord = {
       bloodPressure: newBp,
       glucose: Number(newGlucose),
       heartRate: Number(newHr),
       statusBloodPressure: bpStatus,
       statusGlucose: glStatus,
-      lastUpdated: 'Hace un momento'
-    });
+      lastUpdated: cleanedDate
+    };
+
+    setHealthRecord(newRecord);
+    setHealthHistory(prev => [
+      { id: `h_${Date.now()}`, ...newRecord },
+      ...prev
+    ]);
 
     setIsHealthModalOpen(false);
   };
@@ -126,6 +204,181 @@ export default function DashboardTab({
 
   // Extract next appointment
   const nextAppt = appointments.find(a => a.status === 'confirmed' || a.status === 'pending');
+
+  if (isGuest) {
+    return (
+      <div className="space-y-8 animate-fade-in text-left">
+        
+        {/* 1. Redemptive Mission Banner (Top of screen) */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-[#1A3922] via-[#21432A] to-[#142C1B] text-white rounded-3xl p-8 md:p-10 shadow-lg">
+          {/* Subtle decorative shapes */}
+          <div className="absolute right-0 top-0 w-80 h-80 bg-secondary/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute left-1/3 bottom-0 w-64 h-64 bg-emerald-950/25 rounded-full blur-2xl pointer-events-none" />
+          
+          <div className="relative z-10 max-w-4xl space-y-6">
+            <div className="flex items-center gap-3">
+              <span className="bg-[#ffdbca] text-tertiary px-4 py-1.5 rounded-full font-serif font-bold text-xs tracking-wide inline-flex items-center gap-2">
+                <Award className="w-4 h-4 shrink-0 text-tertiary" />
+                Nuestra Misión y Propósito
+              </span>
+            </div>
+
+            <div className="space-y-4">
+              <h1 className="font-serif text-3xl md:text-4xl lg:text-[40px] leading-tight font-bold text-[#FDF5E6] tracking-tight">
+                Senda: Acompañamiento con propósito, humano y terapéutico
+              </h1>
+              
+              <p className="font-sans text-lg md:text-xl text-[#F5F2ED] leading-relaxed font-light">
+                &ldquo;En Senda trabajamos para combatir la soledad a través de un acompañamiento con propósito, humano y terapéutico, brindando a los adultos mayores experiencias de cuidado basadas en el amor, la empatía y la conexión significativa.&rdquo;
+              </p>
+              
+              <p className="font-sans text-sm md:text-base text-[#ffdbca] leading-relaxed font-medium">
+                Transformando la manera en que se vive el envejecimiento, ofreciendo apoyo cercano, profesional y cálido que permita a cada persona sentirse escuchada, valorada y acompañada en cada etapa de su vida.
+              </p>
+            </div>
+
+            <div className="pt-2 flex flex-wrap gap-4">
+              <button 
+                onClick={onOpenLogin}
+                className="px-6 py-3 bg-secondary hover:bg-tertiary text-white font-bold rounded-full shadow-md hover:shadow-lg transition-all active:scale-95 duration-200 cursor-pointer flex items-center gap-2 text-base md:text-lg"
+              >
+                <span>Acceder para Agendar</span>
+                <ChevronRight className="w-5 h-5" />
+              </button>
+              <button 
+                onClick={() => onNavigateToTab('servicios')}
+                className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-bold rounded-full border border-white/20 transition-all text-base md:text-lg cursor-pointer"
+              >
+                Ver Portafolio de Servicios
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Guest 3 Core Pillars Section */}
+        <div className="text-center max-w-3xl mx-auto space-y-3 pt-6">
+          <span className="text-xs uppercase tracking-widest text-secondary font-extrabold font-mono">El Corazón de Senda</span>
+          <h2 className="font-serif text-3xl md:text-4xl font-bold text-primary tracking-tight">
+            Pilares de la Compañía Inteligente
+          </h2>
+          <p className="text-gray-655 text-sm md:text-base leading-relaxed">
+            Nuestra propuesta terapéutica va más allá del cuidado pasivo y convencional, transformando el día a día a través de metodologías rigurosas que combaten el aislamiento.
+          </p>
+        </div>
+
+        {/* Bento Grid with Core Pillars */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          
+          <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm text-left space-y-4 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 rounded-2xl bg-secondary/10 flex items-center justify-center text-secondary">
+              <HeartHandshake className="w-6 h-6" />
+            </div>
+            <h3 className="font-serif text-xl font-bold text-primary">Acompañamiento Terapéutico</h3>
+            <p className="text-gray-600 text-sm leading-relaxed">
+              Combatimos activamente el aislamiento social de forma empática. Fomentamos caminatas adaptadas y conversaciones estructuradas para devolver la alegría y el sentido de vitalidad diaria.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm text-left space-y-4 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 rounded-2xl bg-[#ffdbca]/30 flex items-center justify-center text-[#d16132]">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <h3 className="font-serif text-xl font-bold text-[#1A3922]">Estimulación Cognitiva</h3>
+            <p className="text-gray-600 text-sm leading-relaxed">
+              Ejercicios adaptados según la evaluación clínica de ingreso. Realizamos dinámicas estructuradas, juegos analógicos y actividades de memoria para ralentizar el deterioro cognitivo.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm text-left space-y-4 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100/60 flex items-center justify-center text-emerald-800">
+              <Users className="w-6 h-6" />
+            </div>
+            <h3 className="font-serif text-xl font-bold text-primary">Tranquilidad Familiar</h3>
+            <p className="text-gray-600 text-sm leading-relaxed">
+              Fichas de seguimiento clínico al instante. Mantenemos informados a los familiares sobre la evolución, hábitos y signos vitales mediante bitácoras en tiempo real compartidas.
+            </p>
+          </div>
+
+        </div>
+
+        {/* Methodologies in Bento Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          
+          <div className="col-span-1 lg:col-span-12 xl:col-span-7 bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm flex flex-col md:flex-row gap-6 text-left items-center">
+            <img 
+              src="https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?q=80&w=600&auto=format&fit=crop" 
+              alt="Cuidado geriátrico especializado"
+              className="w-full md:w-48 h-48 object-cover rounded-2xl shadow-sm shrink-0" 
+            />
+            <div className="space-y-3">
+              <span className="bg-secondary/10 text-secondary text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">Metodología Senda</span>
+              <h3 className="font-serif text-2xl font-bold text-primary">¿Cómo seleccionamos a nuestro equipo?</h3>
+              <p className="text-gray-600 text-sm leading-relaxed">
+                Cada uno de nuestros profesionales de enfermería y psicología pasa por rigurosas pruebas de actitud geriátrica, validación clínica exhaustiva e inducción continua. Buscamos vocación profunda y calidez humana auténtica.
+              </p>
+            </div>
+          </div>
+
+          <div className="col-span-1 lg:col-span-12 xl:col-span-5 bg-gradient-to-br from-[#ebe8e1]/60 to-white rounded-3xl p-6 md:p-8 border border-gray-150 shadow-sm flex flex-col justify-between text-left gap-4">
+            <div className="space-y-2">
+              <span className="text-[10px] uppercase font-bold tracking-widest text-[#ff6f3c] block">Ecosistema Digital Senda</span>
+              <h3 className="font-serif text-xl font-bold text-primary">Acceso Privado para Clientes</h3>
+              <p className="text-gray-600 text-xs leading-relaxed font-light">
+                Una vez es cliente de Senda e inicia sesión, podrá consultar la bitácora diaria, registrar signos vitales como tensión o glucometría, agendar reservas de cuidado y administrar el test médico MMSE.
+              </p>
+            </div>
+            <div className="pt-2">
+              <button 
+                onClick={onOpenLogin}
+                className="w-full py-3 bg-[#1A3922] hover:bg-[#254f31] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md active:scale-97"
+              >
+                <span>🔑 Ingresar a Mi Portal Familiar</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Real User Testimonial Carousel simulation */}
+        <section className="bg-[#FAF6F0] rounded-3xl p-6 md:p-8 border border-gray-150 text-left space-y-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-secondary animate-pulse" />
+            <h3 className="font-serif text-xl font-semibold text-primary">
+              Testimonios de Familias
+            </h3>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+            <div className="bg-white p-5 rounded-2xl border border-gray-100/60 shadow-xs space-y-3">
+              <p className="text-gray-600 italic leading-relaxed text-xs">
+                &ldquo;El cambio con mi madre Teresa ha sido fabuloso. Ana Patricia, su cuidadora terapéutica, realiza juegos que estimulan su memoria y atención. Nosotros como hijos nos mantenemos al día de manera muy rápida sobre su estado físico.&rdquo;
+              </p>
+              <div className="flex items-center gap-2.5 pt-2 border-t border-gray-50">
+                <div className="w-8 h-8 rounded-full bg-secondary/80 text-white flex items-center justify-center font-bold text-xs">CJ</div>
+                <div>
+                  <h5 className="font-bold text-primary text-xs leading-none">Carlos Jaramillo</h5>
+                  <p className="text-[10px] text-gray-400 mt-0.5">Familiar Senda - Bogotá</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-gray-100/60 shadow-xs space-y-3">
+              <p className="text-gray-600 italic leading-relaxed text-xs">
+                &ldquo;Buscábamos más que cuidar la salud física, queríamos a alguien con quien hablar, caminar y hacer ejercicios de memoria. El test Mini-Mental que nos brindaron nos ayudó a enfocar el plan del mes. ¡Senda es espectacular!&rdquo;
+              </p>
+              <div className="flex items-center gap-2.5 pt-2 border-t border-gray-50">
+                <div className="w-8 h-8 rounded-full bg-[#1c3823]/80 text-white flex items-center justify-center font-bold text-xs">MG</div>
+                <div>
+                  <h5 className="font-bold text-primary text-xs leading-none">María Gómez V.</h5>
+                  <p className="text-[10px] text-gray-400 mt-0.5">Familiar Senda - Medellín</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -377,7 +630,7 @@ export default function DashboardTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             
             {/* Blood Pressure Card */}
-            <div className="bg-[#FDF5E6] p-5 rounded-2xl border border-gray-100 space-y-2">
+            <div className="bg-[#FDF5E6] p-5 rounded-2xl border border-gray-100 space-y-2 text-left">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-gray-600">
                   <Heart className="w-5 h-5 text-red-500 fill-red-500" />
@@ -393,13 +646,14 @@ export default function DashboardTab({
                 <span className="font-serif text-3xl font-bold text-primary">{healthRecord.bloodPressure}</span>
                 <span className="text-gray-500 text-xs">mmHg</span>
               </div>
-              <p className="text-xs text-gray-500">
-                Último registro: {healthRecord.lastUpdated}
+              <p className="text-xs text-gray-500 flex flex-wrap justify-between items-center">
+                <span>Fecha registro:</span>
+                <span className="font-semibold font-mono text-primary bg-[#FBF2E0] px-2 py-0.5 rounded-md border border-gray-150">{healthRecord.lastUpdated}</span>
               </p>
             </div>
 
             {/* Glucose Card */}
-            <div className="bg-[#FDF5E6] p-5 rounded-2xl border border-gray-100 space-y-2">
+            <div className="bg-[#FDF5E6] p-5 rounded-2xl border border-gray-100 space-y-2 text-left">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-gray-600">
                   <Droplets className="w-5 h-5 text-amber-600 fill-amber-600" />
@@ -415,11 +669,49 @@ export default function DashboardTab({
                 <span className="font-serif text-3xl font-bold text-primary">{healthRecord.glucose}</span>
                 <span className="text-gray-500 text-xs">mg/dL</span>
               </div>
-              <p className="text-xs text-gray-500">
-                Límite normal en ayunas: 70 - 100 mg/dL
+              <p className="text-xs text-gray-500 flex flex-wrap justify-between items-center">
+                <span>Fecha registro:</span>
+                <span className="font-semibold font-mono text-primary bg-[#FBF2E0] px-2 py-0.5 rounded-md border border-gray-150">{healthRecord.lastUpdated}</span>
               </p>
             </div>
 
+          </div>
+
+          {/* Historial de registros clínicos con fecha de registro */}
+          <div className="mt-6 border-t border-gray-100 pt-5 space-y-3">
+            <div className="flex justify-between items-center">
+              <h4 className="font-serif text-sm font-bold text-primary flex items-center gap-1.5">
+                <Activity className="w-4 h-4 text-secondary" />
+                <span>Historial de Registros Clínicos</span>
+              </h4>
+              <span className="text-[10px] bg-secondary/10 text-secondary font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                {healthHistory.length} registros
+              </span>
+            </div>
+            
+            <div className="max-h-40 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+              {healthHistory.map((rec) => (
+                <div key={rec.id} className="flex justify-between items-center text-xs p-3 rounded-2xl bg-gray-50/50 border border-gray-100 hover:bg-gray-100/40 transition-all text-left">
+                  <div className="space-y-1">
+                    <div className="font-semibold text-primary">
+                      Presión: <span className="font-mono text-secondary mr-2">{rec.bloodPressure}</span>
+                      Glucosa: <span className="font-mono text-amber-700 mr-2">{rec.glucose} mg/dL</span>
+                      Pulso: <span className="font-mono text-red-700">{rec.heartRate} ppm</span>
+                    </div>
+                    <div className="text-[10px] text-gray-400 font-medium">
+                      Fecha de Registro: <span className="text-gray-600 font-mono font-semibold">{rec.lastUpdated}</span>
+                    </div>
+                  </div>
+                  <span className={`px-2 py-0.5 text-[9px] font-black rounded-md ${
+                    rec.statusBloodPressure === 'Normal' && rec.statusGlucose === 'Estable'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                      : 'bg-amber-50 text-amber-700 border border-amber-100'
+                  }`}>
+                    {rec.statusBloodPressure === 'Normal' && rec.statusGlucose === 'Estable' ? 'Normal' : 'Observación'}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="mt-5 p-4 bg-primary/5 rounded-2xl border border-primary/5 text-xs text-primary flex items-start gap-2 leading-relaxed">
@@ -430,13 +722,23 @@ export default function DashboardTab({
 
         {/* Daily Checklist Tracker (Interacts with circular progress on right) */}
         <section className="bg-white rounded-3xl ambient-shadow p-6 md:p-8 border border-gray-100">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="font-serif text-2xl font-bold text-primary">
-              Control de Hábitos Saludables
-            </h3>
-            <span className="bg-[#ffdbca] text-tertiary px-3 py-1 rounded-full text-xs font-bold">
-              Meta Diaria
-            </span>
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6 border-b border-gray-55 pb-4">
+            <div className="text-left font-sans">
+              <h3 className="font-serif text-2xl font-bold text-primary">
+                Control de Hábitos Saludables
+              </h3>
+              <p className="text-[11px] text-gray-500 mt-0.5">Registre y evalúe la rutina diaria para el día indicado</p>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#113822] whitespace-nowrap">Fecha de Registro:</span>
+              <input 
+                type="date"
+                value={habitsDate}
+                onChange={(e) => setHabitsDate(e.target.value)}
+                className="bg-vanilla text-[#1c1c18] border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-[#1A3922] cursor-pointer shadow-xs hover:border-gray-300 transition-all font-mono"
+              />
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -448,11 +750,16 @@ export default function DashboardTab({
               <div className="absolute inset-0 rounded-full border-8 border-secondary border-t-transparent border-l-transparent pointer-events-none" />
             </div>
 
-            <div className="flex-1 w-full space-y-2">
-              <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-2">Hábitos del día:</p>
+            <div className="flex-1 w-full space-y-2 text-left">
+              <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
+                <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider">Hábitos de la fecha de registro:</p>
+                <span className="bg-[#ffdbca] text-tertiary px-3 py-0.5 rounded-full text-xs font-bold font-mono">
+                  {habitsDate}
+                </span>
+              </div>
               
               <div className="space-y-2.5">
-                {activities.map((act) => (
+                {currentActivities.map((act) => (
                   <button
                     key={act.id}
                     onClick={() => toggleActivity(act.id)}
@@ -531,10 +838,10 @@ export default function DashboardTab({
         </div>
       )}
 
-      {/* 2. Health vitals log Modal */}
+      {/* 2. Health vitals log Modal with custom Fecha de Registro */}
       {isHealthModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full space-y-6 animate-fade-in border border-gray-100 shadow-2xl">
+          <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full space-y-4 animate-fade-in border border-gray-100 shadow-2xl">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <h3 className="font-serif text-2xl font-bold text-primary">Registrar Medición</h3>
               <button onClick={() => setIsHealthModalOpen(false)} className="text-gray-400 hover:text-gray-600">
@@ -542,7 +849,18 @@ export default function DashboardTab({
               </button>
             </div>
 
-            <form onSubmit={handleHealthSubmit} className="space-y-4">
+            <form onSubmit={handleHealthSubmit} className="space-y-4 text-left">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-primary block">Fecha de Registro de la Medición</label>
+                <input 
+                  type="datetime-local" 
+                  value={newMeasurementDate}
+                  onChange={(e) => setNewMeasurementDate(e.target.value)}
+                  className="w-full bg-vanilla text-[#1c1c18] border border-gray-200 rounded-xl p-3 text-base focus:outline-none focus:border-primary cursor-pointer font-sans"
+                  required
+                />
+              </div>
+
               <div className="space-y-1">
                 <label className="text-sm font-semibold text-primary">Presión Arterial (Sistólica/Diastólica)</label>
                 <input 
@@ -581,7 +899,7 @@ export default function DashboardTab({
 
               <button 
                 type="submit" 
-                className="w-full py-4 bg-secondary hover:bg-tertiary text-white font-bold rounded-xl shadow-md cursor-pointer text-lg"
+                className="w-full py-4 bg-secondary hover:bg-tertiary text-white font-bold rounded-xl shadow-md cursor-pointer text-lg mt-2"
               >
                 Actualizar Estado de Salud
               </button>
